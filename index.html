@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PONSUSD position</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --sub: #f8f9fd;
+    --border: #e0e3eb;
+    --text: #131722;
+    --muted: #787b86;
+    --up: #089981;
+    --down: #f23645;
+    --accent: #2962ff;
+    --hover: #f0f3fa;
+    --grid: #f0f3fa;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f0f0f; --surface: #131722; --sub: #1e222d; --border: #2a2e39;
+      --text: #d1d4dc; --muted: #787b86; --hover: #2a2e39; --grid: #1e222d;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f0f0f; --surface: #131722; --sub: #1e222d; --border: #2a2e39;
+    --text: #d1d4dc; --muted: #787b86; --hover: #2a2e39; --grid: #1e222d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+  body { font: 13px/1.4 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; display: flex; flex-direction: column; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .topbar { display: flex; align-items: center; gap: 4px; height: 46px; padding: 0 10px; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: nowrap; overflow-x: auto; }
+  .sym { display: flex; align-items: center; gap: 8px; padding: 0 10px 0 4px; margin-right: 4px; border-right: 1px solid var(--border); height: 28px; white-space: nowrap; }
+  .sym-icon { width: 22px; height: 22px; border-radius: 50%; background: var(--text); color: var(--bg); display: grid; place-items: center; font-size: 11px; font-weight: 600; }
+  .sym b { font-weight: 600; font-size: 14px; }
+  .sym span { color: var(--muted); }
+  .tf { font: inherit; font-weight: 500; color: var(--text); background: none; border: 0; border-radius: 4px; padding: 5px 8px; cursor: pointer; }
+  .tf:hover { background: var(--hover); }
+  .tf.on { color: var(--accent); }
+  .spacer { flex: 1; }
+  .status { display: flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; padding-left: 10px; }
+  .status i { width: 6px; height: 6px; border-radius: 50%; background: var(--up); }
+  .status.off i { background: var(--down); }
+
+  .main { flex: 1; display: flex; min-height: 0; }
+  .chart-area { flex: 1; position: relative; min-width: 0; background: var(--surface); }
+  #chart { position: absolute; inset: 0; }
+  .legend { position: absolute; top: 8px; left: 12px; z-index: 3; pointer-events: none; }
+  .legend .title { font-size: 14px; }
+  .legend .title b { font-weight: 600; }
+  .legend .title span { color: var(--muted); }
+  .ohlc { margin-top: 2px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0 10px; }
+  .ohlc em { font-style: normal; }
+  #msg { position: absolute; inset: 0; display: none; place-items: center; color: var(--muted); z-index: 4; text-align: center; padding: 20px; }
+
+  .panel { width: 300px; border-left: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; overflow-y: auto; }
+  .quote { padding: 14px 16px 12px; border-bottom: 1px solid var(--border); }
+  .quote .name { color: var(--muted); }
+  .quote .last { font-size: 28px; font-weight: 600; margin-top: 4px; letter-spacing: -0.01em; }
+  .quote .last small { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 4px; }
+  .quote .chg { font-weight: 500; margin-top: 2px; }
+  .section { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .section h2 { margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .row { display: flex; justify-content: space-between; padding: 4px 0; }
+  .row span:first-child { color: var(--muted); }
+  .row span:last-child { font-weight: 500; }
+  .pnl-big { font-size: 20px; font-weight: 600; }
+  .range { margin: 12px 0 6px; position: relative; height: 6px; border-radius: 2px; background: var(--sub); }
+  .range .fill { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+  .range .mark { position: absolute; top: -4px; width: 2px; height: 12px; background: var(--text); transform: translateX(-1px); transition: left .4s; }
+  .range-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
+  .note { padding: 12px 16px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+  .up { color: var(--up); } .down { color: var(--down); }
+
+  @media (max-width: 760px) {
+    .main { flex-direction: column; }
+    .chart-area { flex: none; height: 62vh; min-height: 340px; }
+    .status span { display: none; }
+    .panel { width: auto; border-left: 0; border-top: 1px solid var(--border); overflow: visible; }
+    body { height: auto; }
+    html, body { height: auto; }
+  }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="sym"><div class="sym-icon">P</div><b>PONSUSD</b><span>Coinbase</span></div>
+    <button class="tf" data-g="900">15m</button>
+    <button class="tf on" data-g="3600">1h</button>
+    <button class="tf" data-g="21600">6h</button>
+    <button class="tf" data-g="86400">1D</button>
+    <div class="spacer"></div>
+    <div class="status" id="status"><i></i><span id="updated">Connecting</span></div>
+  </div>
+
+  <div class="main">
+    <div class="chart-area">
+      <div class="legend">
+        <div class="title"><b>Pons / U.S. Dollar</b> <span>· <span id="tf-label">1h</span> · Coinbase</span></div>
+        <div class="ohlc num" id="ohlc"></div>
+      </div>
+      <div id="chart"></div>
+      <div id="msg"></div>
+    </div>
+
+    <aside class="panel">
+      <div class="quote">
+        <div class="name">PONSUSD · Spot</div>
+        <div class="last num" id="last">—<small>USD</small></div>
+        <div class="chg num" id="chg">&nbsp;</div>
+      </div>
+
+      <div class="section">
+        <h2>Position</h2>
+        <div class="pnl-big num" id="pnl">—</div>
+        <div class="row"><span>Unrealized P&amp;L</span><span class="num" id="pnl-pct">—</span></div>
+        <div class="row"><span>Quantity</span><span class="num" id="qty"></span></div>
+        <div class="row"><span>Avg. entry</span><span class="num" id="entry"></span></div>
+        <div class="row"><span>Cost basis</span><span class="num" id="cost"></span></div>
+        <div class="row"><span>Market value</span><span class="num" id="value">—</span></div>
+      </div>
+
+      <div class="section">
+        <h2>Exit orders</h2>
+        <div class="row"><span>Take profit · limit</span><span class="num up" id="tp"></span></div>
+        <div class="row"><span>Distance</span><span class="num" id="tp-dist">—</span></div>
+        <div class="row"><span>Stop loss · stop</span><span class="num down" id="sl"></span></div>
+        <div class="row"><span>Distance</span><span class="num" id="sl-dist">—</span></div>
+        <div class="range" id="range">
+          <div class="fill" id="range-fill"></div>
+          <div class="mark" id="range-mark"></div>
+        </div>
+        <div class="range-labels num"><span id="r-lo"></span><span id="r-hi"></span></div>
+      </div>
+
+      <div class="section">
+        <h2>Outcomes</h2>
+        <div class="row"><span>If take profit fills</span><span class="num up" id="o-tp"></span></div>
+        <div class="row"><span>If stop loss fills</span><span class="num down" id="o-sl"></span></div>
+      </div>
+
+      <div class="note">Market data from Coinbase, refreshed every 30 seconds. Outcomes exclude trading fees. The exit orders are held by Coinbase; this page displays them only.</div>
+    </aside>
+  </div>
+
+<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+// Position settings
+const POS = {
+  product: "PONS-USD",
+  qty: 131,
+  entry: 0.1470,
+  takeProfit: 0.2931,
+  stopLoss: 0.1032
+};
+
+const $ = id => document.getElementById(id);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const px = n => n.toFixed(4);
+const usd = n => (n < 0 ? "−$" : "$") + Math.abs(n).toFixed(2);
+const pct = n => (n >= 0 ? "+" : "−") + Math.abs(n).toFixed(2) + "%";
+const cost = POS.qty * POS.entry;
+const GRAN = { 900: ["15m", "FIFTEEN_MINUTE"], 3600: ["1h", "ONE_HOUR"], 21600: ["6h", "SIX_HOUR"], 86400: ["1D", "ONE_DAY"] };
+let granularity = 3600, chart, series, volume, bars = [];
+
+// Static panel values
+$("qty").textContent = POS.qty + " PONS";
+$("entry").textContent = px(POS.entry);
+$("cost").textContent = usd(cost);
+$("tp").textContent = px(POS.takeProfit);
+$("sl").textContent = px(POS.stopLoss);
+$("r-lo").textContent = px(POS.stopLoss);
+$("r-hi").textContent = px(POS.takeProfit);
+$("o-tp").textContent = "+" + usd(POS.qty * POS.takeProfit - cost);
+$("o-sl").textContent = usd(POS.qty * POS.stopLoss - cost);
+
+function themeOptions() {
+  return {
+    layout: { background: { color: css("--surface") }, textColor: css("--muted"), fontFamily: "Inter, -apple-system, sans-serif", fontSize: 11 },
+    grid: { vertLines: { color: css("--grid") }, horzLines: { color: css("--grid") } },
+    rightPriceScale: { borderColor: css("--border") },
+    timeScale: { borderColor: css("--border"), timeVisible: true, secondsVisible: false, barSpacing: 9, rightOffset: 6 }
+  };
+}
+
+function buildChart() {
+  chart = LightweightCharts.createChart($("chart"), {
+    autoSize: true,
+    ...themeOptions(),
+    crosshair: { mode: LightweightCharts.CrosshairMode.Normal }
+  });
+  const up = css("--up"), down = css("--down");
+  series = chart.addCandlestickSeries({
+    upColor: up, downColor: down, borderUpColor: up, borderDownColor: down, wickUpColor: up, wickDownColor: down,
+    priceFormat: { type: "price", precision: 4, minMove: 0.0001 }
+  });
+  volume = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol" });
+  chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.88, bottom: 0 } });
+  series.priceScale().applyOptions({ scaleMargins: { top: 0.12, bottom: 0.16 } });
+
+  const line = (price, color, title, style) => series.createPriceLine({ price, color, title, lineWidth: 1, lineStyle: style, axisLabelVisible: true });
+  line(POS.takeProfit, up, "TP", LightweightCharts.LineStyle.Solid);
+  line(POS.entry, css("--accent"), "Entry", LightweightCharts.LineStyle.Dashed);
+  line(POS.stopLoss, down, "SL", LightweightCharts.LineStyle.Solid);
+
+  chart.subscribeCrosshairMove(p => {
+    const d = p && p.time ? p.seriesData.get(series) : null;
+    renderOHLC(d || bars[bars.length - 1]);
+  });
+}
+
+function renderOHLC(b) {
+  if (!b) { $("ohlc").innerHTML = ""; return; }
+  const cls = b.close >= b.open ? "up" : "down";
+  const ch = (b.close - b.open) / b.open * 100;
+  $("ohlc").innerHTML =
+    `<span>O <em class="${cls}">${px(b.open)}</em></span>` +
+    `<span>H <em class="${cls}">${px(b.high)}</em></span>` +
+    `<span>L <em class="${cls}">${px(b.low)}</em></span>` +
+    `<span>C <em class="${cls}">${px(b.close)}</em></span>` +
+    `<span><em class="${cls}">${pct(ch)}</em></span>`;
+}
+
+async function getJSON(url) {
+  const r = await fetch(url, { cache: "no-store" });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+async function loadBars(g) {
+  try {
+    const rows = await getJSON(`https://api.exchange.coinbase.com/products/${POS.product}/candles?granularity=${g}`);
+    return rows.map(([t, l, h, o, c, v]) => ({ time: t, open: o, high: h, low: l, close: c, volume: v })).sort((a, b) => a.time - b.time);
+  } catch (e) {
+    const end = Math.floor(Date.now() / 1000), start = end - g * 300;
+    const d = await getJSON(`https://api.coinbase.com/api/v3/brokerage/market/products/${POS.product}/candles?start=${start}&end=${end}&granularity=${GRAN[g][1]}`);
+    return d.candles.map(c => ({ time: +c.start, open: +c.open, high: +c.high, low: +c.low, close: +c.close, volume: +c.volume })).sort((a, b) => a.time - b.time);
+  }
+}
+
+async function load24hOpen() {
+  try {
+    const s = await getJSON(`https://api.exchange.coinbase.com/products/${POS.product}/stats`);
+    return +s.open;
+  } catch (e) { return null; }
+}
+
+function renderQuote(last, open24) {
+  $("last").innerHTML = px(last) + "<small>USD</small>";
+  if (open24) {
+    const d = last - open24, p = d / open24 * 100;
+    $("chg").textContent = (d >= 0 ? "+" : "−") + Math.abs(d).toFixed(4) + "  " + pct(p) + "  24h";
+    $("chg").className = "chg num " + (d >= 0 ? "up" : "down");
+  }
+  const value = POS.qty * last, pnl = value - cost;
+  $("value").textContent = usd(value);
+  $("pnl").textContent = (pnl >= 0 ? "+" : "") + usd(pnl);
+  $("pnl").className = "pnl-big num " + (pnl >= 0 ? "up" : "down");
+  $("pnl-pct").textContent = pct(pnl / cost * 100);
+  $("pnl-pct").className = "num " + (pnl >= 0 ? "up" : "down");
+  $("tp-dist").textContent = pct((POS.takeProfit / last - 1) * 100);
+  $("sl-dist").textContent = pct((POS.stopLoss / last - 1) * 100);
+
+  const pos = x => Math.min(100, Math.max(0, (x - POS.stopLoss) / (POS.takeProfit - POS.stopLoss) * 100));
+  const e = pos(POS.entry), l = pos(last);
+  const fill = $("range-fill");
+  fill.style.left = Math.min(e, l) + "%";
+  fill.style.width = Math.abs(l - e) + "%";
+  fill.style.background = last >= POS.entry ? css("--up") : css("--down");
+  $("range-mark").style.left = l + "%";
+}
+
+async function refresh(fit) {
+  try {
+    const [b, open24] = await Promise.all([loadBars(granularity), load24hOpen()]);
+    if (!b.length) throw new Error("empty");
+    bars = b;
+    series.setData(bars.map(({ volume, ...c }) => c));
+    const up = css("--up"), down = css("--down");
+    volume.setData(bars.map(x => ({ time: x.time, value: x.volume, color: (x.close >= x.open ? up : down) + "40" })));
+    if (fit) { chart.timeScale().applyOptions({ barSpacing: 9 }); chart.timeScale().scrollToRealTime(); }
+    renderOHLC(bars[bars.length - 1]);
+    renderQuote(bars[bars.length - 1].close, open24);
+    $("msg").style.display = "none";
+    $("status").classList.remove("off");
+    $("updated").textContent = "Live · " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  } catch (e) {
+    $("status").classList.add("off");
+    $("updated").textContent = "Offline";
+    if (!bars.length) { $("msg").style.display = "grid"; $("msg").textContent = "Market data unavailable. Retrying in 30 seconds."; }
+  }
+}
+
+document.querySelectorAll(".tf").forEach(btn => btn.addEventListener("click", () => {
+  document.querySelectorAll(".tf").forEach(x => x.classList.toggle("on", x === btn));
+  granularity = +btn.dataset.g;
+  $("tf-label").textContent = GRAN[granularity][0];
+  refresh(true);
+}));
+
+if (window.LightweightCharts) {
+  buildChart();
+  refresh(true);
+  setInterval(() => refresh(false), 30000);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => chart.applyOptions(themeOptions()));
+} else {
+  $("msg").style.display = "grid";
+  $("msg").textContent = "Chart failed to load. Refresh the page.";
+}
+</script>
+</body>
+</html>

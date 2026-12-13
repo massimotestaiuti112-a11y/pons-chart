@@ -25,8 +25,8 @@ function bookApply(m) {
 function bookTop(product) {
   const b = Books[product];
   if (!b || !b.bids.size || !b.asks.size) return null;
-  let bid = -Infinity, ask = Infinity;
-  for (const p of b.bids.keys()) { const v = +p; if (v > bid) bid = v; }
-  for (const p of b.asks.keys()) { const v = +p; if (v < ask) ask = v; }
-  return { bid, ask, mid: (bid + ask) / 2 };
+  let bid = -Infinity, ask = Infinity, bk, ak;
+  for (const p of b.bids.keys()) { const v = +p; if (v > bid) { bid = v; bk = p; } }
+  for (const p of b.asks.keys()) { const v = +p; if (v < ask) { ask = v; ak = p; } }
+  return { bid, ask, mid: (bid + ask) / 2, bidSize: b.bids.get(bk), askSize: b.asks.get(ak) };
 }

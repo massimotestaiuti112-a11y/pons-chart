@@ -49,6 +49,8 @@
   .status { display: flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; padding-left: 10px; }
   .status i { width: 6px; height: 6px; border-radius: 50%; background: var(--up); }
   .status.off i { background: var(--down); }
+  .status.beat i { animation: beat .45s ease-out; }
+  @keyframes beat { 0% { transform: scale(2.2); box-shadow: 0 0 0 3px rgba(8,153,129,.35); } 100% { transform: scale(1); } }
 
   .main { flex: 1; display: flex; min-height: 0; }
   .chart-area { flex: 1; position: relative; min-width: 0; background: var(--surface); }
@@ -168,6 +170,8 @@ let POS;
 const $ = id => document.getElementById(id);
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const px = n => n.toFixed(4);
+const lpx = n => n < 1 ? n.toFixed(5) : n.toFixed(4);
+const qty = n => Math.round(n).toLocaleString();
 const usd = n => (n < 0 ? "−$" : "$") + Math.abs(n).toFixed(2);
 const pct = n => (n >= 0 ? "+" : "−") + Math.abs(n).toFixed(2) + "%";
 let cost = 0;
@@ -269,7 +273,7 @@ async function load24hOpen() {
 
 let shown = null, flashTimer;
 function renderQuote(last) {
-  if (shown !== null && px(last) !== px(shown)) {
+  if (shown !== null && lpx(last) !== lpx(shown)) {
     const el = $("last");
     el.classList.remove("tick-up", "tick-down");
     el.classList.add(last > shown ? "tick-up" : "tick-down");
@@ -277,7 +281,7 @@ function renderQuote(last) {
     flashTimer = setTimeout(() => el.classList.remove("tick-up", "tick-down"), 350);
   }
   shown = last;
-  $("last").innerHTML = px(last) + "<small>USD</small>";
+  $("last").innerHTML = lpx(last) + "<small>USD</small>";
   if (open24) {
     const d = last - open24, p = d / open24 * 100;
     $("chg").textContent = (d >= 0 ? "+" : "−") + Math.abs(d).toFixed(4) + "  " + pct(p) + "  24h";
@@ -323,6 +327,10 @@ async function refresh(fit) {
   }
 }
 
+function pulse() {
+  const d = $("status");
+  d.classList.remove("beat"); void d.offsetWidth; d.classList.add("beat");
+}
 function setStatus(live) {
   $("status").classList.toggle("off", !live);
   $("updated").textContent = live ? "Real-time" : "Delayed · " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -366,7 +374,8 @@ function connect() {
         const t = bookTop(POS.product);
         if (!t) return;
         renderQuote(t.mid);
-        $("ba").innerHTML = `<span>Bid <b class="down">${px(t.bid)}</b></span><span>Ask <b class="up">${px(t.ask)}</b></span>`;
+        $("ba").innerHTML = `<span>Bid <b class="down">${px(t.bid)}</b> × ${qty(t.bidSize)}</span><span>Ask <b class="up">${px(t.ask)}</b> × ${qty(t.askSize)}</span>`;
+        pulse();
       });
     }
   };

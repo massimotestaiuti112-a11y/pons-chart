@@ -1,13 +1,9 @@
-# PONSUSD position
+# Portfolio
 
-A one-page live chart of PONS on Coinbase, with the trade's three levels drawn on it:
+A live portfolio page for Coinbase positions.
 
-- Take profit: $0.2931
-- Entry: $0.1470
-- Stop loss: $0.1032
+- `index.html`: home page with real positions and paper trades, priced in real time from Coinbase.
+- `chart.html?id=...`: full chart for one position, with entry, take-profit and stop-loss lines.
+- `positions.json`: the list of real positions (and any paper trades that should show on every device).
 
-Prices come from Coinbase's public market data and stream in real time. The real sell orders live in Coinbase; this page only shows them.
-
-To change the lines, edit the `POS` settings near the top of the script in `index.html`.
-
-To put it online: Settings → Pages → Deploy from a branch → `main` / root.
+Paper buys added on the page are saved in that browser only.

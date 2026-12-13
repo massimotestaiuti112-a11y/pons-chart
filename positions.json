@@ -1,0 +1,15 @@
+{
+  "positions": [
+    {
+      "id": "pons-1",
+      "product": "PONS-USD",
+      "name": "Pons",
+      "qty": 131,
+      "entry": 0.1470,
+      "takeProfit": 0.2931,
+      "stopLoss": 0.1032,
+      "opened": "2026-12-12"
+    }
+  ],
+  "paper": []
+}

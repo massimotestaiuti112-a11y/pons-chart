@@ -116,6 +116,7 @@
     </section>
   </div>
 
+<script src="book.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const px = n => n >= 1 ? n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : n.toFixed(4);
@@ -202,14 +203,16 @@ function setStatus(live) {
 }
 
 function subscribe() {
-  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "subscribe", product_ids: products(), channels: ["ticker"] }));
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "subscribe", product_ids: products(), channels: ["ticker", "level2_batch"] }));
 }
 function connect() {
   ws = new WebSocket("wss://ws-feed.exchange.coinbase.com");
   ws.onopen = () => { retry = 1000; setStatus(true); subscribe(); };
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
-    if (m.type === "ticker" && m.price) { prices[m.product_id] = +m.price; scheduleRender(); }
+    const pid = bookApply(m);
+    if (pid) { const t = bookTop(pid); if (t) { prices[pid] = t.mid; scheduleRender(); } return; }
+    if (m.type === "ticker" && m.price && !bookTop(m.product_id)) { prices[m.product_id] = +m.price; scheduleRender(); }
   };
   ws.onclose = () => { setStatus(false); setTimeout(connect, retry); retry = Math.min(retry * 2, 30000); };
   ws.onerror = () => ws.close();

@@ -1,16 +1,5 @@
 {
-  "positions": [
-    {
-      "id": "eth-1",
-      "product": "ETH-USD",
-      "name": "Ethereum",
-      "qty": 0.01249826,
-      "entry": 1481.15,
-      "takeProfit": 1517,
-      "stopLoss": 1466,
-      "opened": "2026-12-13"
-    }
-  ],
+  "positions": [],
   "paper": [],
   "closed": [
     {
@@ -21,6 +10,16 @@
       "entry": 0.147,
       "exit": 0.1492,
       "opened": "2026-12-12",
+      "closed": "2026-12-13"
+    },
+    {
+      "id": "eth-1",
+      "product": "ETH-USD",
+      "name": "Ethereum",
+      "qty": 0.01249826,
+      "entry": 1481.15,
+      "opened": "2026-12-13",
+      "exit": 1466,
       "closed": "2026-12-13"
     }
   ]

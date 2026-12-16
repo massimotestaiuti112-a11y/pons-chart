@@ -156,7 +156,7 @@
         <div class="row"><span>If stop loss fills</span><span class="num down" id="o-sl"></span></div>
       </div>
 
-      <div class="note">Real-time trades from Coinbase. Outcomes exclude trading fees. Exit orders are held by Coinbase; this page only displays them.</div>
+      <div class="note"><span id="src-note">Real-time trades from Coinbase.</span> Outcomes exclude trading fees. Exit orders are held by Coinbase; this page only displays them.</div>
     </aside>
   </div>
 
@@ -169,8 +169,8 @@ let POS;
 
 const $ = id => document.getElementById(id);
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-const px = n => n.toFixed(4);
-const lpx = n => n < 1 ? n.toFixed(5) : n.toFixed(4);
+const px = n => n.toFixed(n >= 100 ? 2 : 4);
+const lpx = n => n < 1 ? n.toFixed(5) : n.toFixed(n >= 100 ? 2 : 4);
 const qty = n => Math.round(n).toLocaleString();
 const usd = n => (n < 0 ? "−$" : "$") + Math.abs(n).toFixed(2);
 const pct = n => (n >= 0 ? "+" : "−") + Math.abs(n).toFixed(2) + "%";
@@ -180,11 +180,13 @@ let granularity = 3600, chart, series, volume, bars = [], open24 = null, ws = nu
 
 function fillStatic() {
   const base = POS.product.split("-")[0];
-  document.title = base + "USD" + (POS.paper ? " · Paper" : "");
-  $("sym-name").textContent = base + "USD";
+  const tick = POS.type === "stock" ? base : base + "USD";
+  document.title = tick + (POS.paper ? " · Paper" : "");
+  $("sym-name").textContent = tick;
   $("sym-icon").textContent = base[0];
-  $("pair").textContent = (POS.name || base) + " / U.S. Dollar";
-  $("quote-name").textContent = base + "USD · " + (POS.paper ? "Paper trade" : "Spot");
+  $("pair").textContent = POS.type === "stock" ? (POS.name || base) + " · Stock" : (POS.name || base) + " / U.S. Dollar";
+  $("quote-name").textContent = tick + " · " + (POS.paper ? "Paper trade" : POS.type === "stock" ? "Stock · updates every few min" : "Spot");
+  if (POS.type === "stock") $("src-note").textContent = "Stock prices from Yahoo Finance, updated every few minutes; your shares are held at Coinbase.";
   $("pos-title").textContent = POS.paper ? "Paper position" : "Position";
   $("qty").textContent = (+POS.qty.toFixed(6)) + " " + base;
   $("entry").textContent = px(POS.entry);
@@ -218,7 +220,7 @@ function buildChart() {
   const up = css("--up"), down = css("--down");
   series = chart.addCandlestickSeries({
     upColor: up, downColor: down, borderUpColor: up, borderDownColor: down, wickUpColor: up, wickDownColor: down,
-    priceFormat: { type: "price", precision: 4, minMove: 0.0001 }
+    priceFormat: POS.entry >= 100 ? { type: "price", precision: 2, minMove: 0.01 } : { type: "price", precision: 4, minMove: 0.0001 }
   });
   volume = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol" });
   chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.88, bottom: 0 } });
@@ -253,7 +255,25 @@ async function getJSON(url) {
   return r.json();
 }
 
+const isStock = () => POS.type === "stock";
+const RAW = "https://raw.githubusercontent.com/massimotestaiuti112-a11y/pons-chart/main/stocks.json";
+let stockQ = null;
+async function loadStock() {
+  const got = await Promise.all([RAW + "?t=" + Date.now(), "stocks.json?t=" + Date.now()].map(u => getJSON(u).catch(() => null)));
+  const d = got.filter(Boolean).sort((a, b) => b.updated - a.updated)[0];
+  if (!d || !d.stocks[POS.symbol]) throw new Error("no stock data");
+  stockQ = d.stocks[POS.symbol];
+  $("updated").textContent = "Updated " + new Date(d.updated * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return stockQ;
+}
+
 async function loadBars(g) {
+  if (isStock()) {
+    const q = await loadStock();
+    const b = (q.candles[g] || []).map(([t, o, h, l, c, v]) => ({ time: t, open: o, high: h, low: l, close: c, volume: v }));
+    if (b.length) b[b.length - 1] = { ...b[b.length - 1], close: q.price, high: Math.max(b[b.length - 1].high, q.price), low: Math.min(b[b.length - 1].low, q.price) };
+    return b;
+  }
   try {
     const rows = await getJSON(`https://api.exchange.coinbase.com/products/${POS.product}/candles?granularity=${g}`);
     return rows.map(([t, l, h, o, c, v]) => ({ time: t, open: o, high: h, low: l, close: c, volume: v })).sort((a, b) => a.time - b.time);
@@ -265,6 +285,7 @@ async function loadBars(g) {
 }
 
 async function load24hOpen() {
+  if (isStock()) return stockQ ? stockQ.prevClose : null;
   try {
     const s = await getJSON(`https://api.exchange.coinbase.com/products/${POS.product}/stats`);
     return +s.open;
@@ -284,7 +305,7 @@ function renderQuote(last) {
   $("last").innerHTML = lpx(last) + "<small>USD</small>";
   if (open24) {
     const d = last - open24, p = d / open24 * 100;
-    $("chg").textContent = (d >= 0 ? "+" : "−") + Math.abs(d).toFixed(4) + "  " + pct(p) + "  24h";
+    $("chg").textContent = (d >= 0 ? "+" : "−") + Math.abs(d).toFixed(isStock() ? 2 : 4) + "  " + pct(p) + (isStock() ? "  today" : "  24h");
     $("chg").className = "chg num " + (d >= 0 ? "up" : "down");
   }
   const value = POS.qty * last, pnl = value - cost;
@@ -319,7 +340,7 @@ async function refresh(fit) {
     renderOHLC(bars[bars.length - 1]);
     renderQuote(bars[bars.length - 1].close);
     $("msg").style.display = "none";
-    if (!ws || ws.readyState !== 1) setStatus(false);
+    if (!isStock() && (!ws || ws.readyState !== 1)) setStatus(false);
   } catch (e) {
     $("status").classList.add("off");
     $("updated").textContent = "Offline";
@@ -410,7 +431,7 @@ async function findPosition(id) {
   fillStatic();
   if (window.LightweightCharts) {
     buildChart();
-    refresh(true).then(connect);
+    refresh(true).then(() => { if (!isStock()) connect(); });
     setInterval(() => refresh(false), 60000);
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => chart.applyOptions(themeOptions()));
   } else {

@@ -1,5 +1,44 @@
 {
-  "positions": [],
+  "positions": [
+    {
+      "id": "ant-1",
+      "type": "stock",
+      "product": "ANT-USD",
+      "symbol": "ANT",
+      "name": "Anthropic",
+      "qty": 1.13282,
+      "entry": 130.6468,
+      "opened": "2026-12-15"
+    },
+    {
+      "id": "mu-1",
+      "type": "stock",
+      "product": "MU-USD",
+      "symbol": "MU",
+      "name": "Micron Technology",
+      "qty": 0.065614,
+      "entry": 762.0322,
+      "opened": "2026-12-15"
+    },
+    {
+      "id": "tsla-1",
+      "type": "stock",
+      "product": "TSLA-USD",
+      "symbol": "TSLA",
+      "name": "Tesla",
+      "qty": 0.135124,
+      "entry": 370.0295,
+      "opened": "2026-12-15"
+    },
+    {
+      "id": "btc-1",
+      "product": "BTC-USD",
+      "name": "Bitcoin (long term)",
+      "qty": 0.00087036,
+      "entry": 45184.46,
+      "opened": "2026-12-15"
+    }
+  ],
   "paper": [],
   "closed": [
     {

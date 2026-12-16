@@ -100,6 +100,7 @@
         <thead><tr><th>Asset</th><th class="hide-sm">Qty</th><th class="hide-sm">Entry</th><th>Price</th><th>Value</th><th>P&amp;L</th></tr></thead>
         <tbody id="real"></tbody>
       </table>
+      <p class="note" id="stock-note"></p>
     </section>
 
     <section>
@@ -134,6 +135,19 @@ function localPaper() {
 function saveLocalPaper(list) {
   try { localStorage.setItem("paperTrades", JSON.stringify(list)); } catch (e) {}
 }
+const isStock = p => p.type === "stock";
+const RAW = "https://raw.githubusercontent.com/massimotestaiuti112-a11y/pons-chart/main/stocks.json";
+let stocksUpdated = 0;
+async function loadStocks() {
+  const got = await Promise.all([RAW + "?t=" + Date.now(), "stocks.json?t=" + Date.now()].map(u => getJSON(u).catch(() => null)));
+  const d = got.filter(Boolean).sort((a, b) => b.updated - a.updated)[0];
+  if (!d) return;
+  stocksUpdated = d.updated;
+  [...real, ...allPaper()].filter(isStock).forEach(p => { const q = d.stocks[p.symbol]; if (q) prices[p.product] = q.price; });
+  const n = $("stock-note");
+  if (n) n.textContent = "Stock prices update every few minutes (last " + new Date(d.updated * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "). Crypto is real-time.";
+  scheduleRender();
+}
 const allPaper = () => [...paperFile, ...localPaper().map(p => ({ ...p, local: true }))];
 
 function row(p, removable) {
@@ -145,7 +159,7 @@ function row(p, removable) {
   const cls = pnl == null ? "" : pnl >= 0 ? "up" : "down";
   const tr = document.createElement("tr");
   tr.innerHTML =
-    `<td><div class="sym"><div class="icon">${base[0]}</div><div><b>${base}USD</b><small>${p.name || base}</small></div></div></td>` +
+    `<td><div class="sym"><div class="icon">${base[0]}</div><div><b>${isStock(p) ? base : base + "USD"}</b><small>${p.name || base}${isStock(p) ? " · Stock" : ""}</small></div></div></td>` +
     `<td class="num hide-sm">${+p.qty.toFixed(6)}</td>` +
     `<td class="num hide-sm">${px(p.entry)}</td>` +
     `<td class="num">${price ? lpx(price) : "—"}</td>` +
@@ -198,7 +212,7 @@ async function fetchPrice(product) {
   const t = await getJSON(`https://api.exchange.coinbase.com/products/${product}/ticker`);
   return +t.price;
 }
-const products = () => [...new Set([...real, ...allPaper()].map(p => p.product))];
+const products = () => [...new Set([...real, ...allPaper()].filter(p => !isStock(p)).map(p => p.product))];
 
 function pulse() {
   const d = $("status");
@@ -255,8 +269,10 @@ $("paper-form").addEventListener("submit", async e => {
   } catch (e) {}
   render();
   await Promise.all(products().map(async p => { try { prices[p] = await fetchPrice(p); } catch (e) {} }));
+  await loadStocks();
   render();
   connect();
+  setInterval(loadStocks, 60000);
 })();
 </script>
 </body>
